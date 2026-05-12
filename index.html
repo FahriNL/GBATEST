@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>GBA Web Console Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --shell-color: #4338ca;
+            --bezel-color: #111115;
+            --btn-action: #e11d48;
+            --btn-action-shadow: #881337;
+            --btn-dpad: #27272a;
+        }
+
+        /* Reset Total untuk mencegah scrolling & selection di HP */
+        body, html { 
+            height: 100%; 
+            margin: 0; 
+            background-color: #000; 
+            color: white; 
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            touch-action: none; 
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        #setup-ui { 
+            height: 100%; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            padding: 20px; 
+            background: radial-gradient(circle at center, #1e1b4b 0%, #000000 100%);
+            z-index: 100;
+            position: absolute;
+            width: 100%;
+        }
+
+        #console-wrapper {
+            display: none;
+            width: 100vw;
+            height: 100vh;
+            justify-content: center;
+            align-items: center;
+            background-color: #000;
+        }
+
+        /* Desain Konsol */
+        .gb-shell {
+            width: 100%;
+            max-width: 480px;
+            height: 100vh;
+            background-color: var(--shell-color);
+            border-radius: 15px 15px 35px 35px;
+            box-shadow: inset -5px -10px 20px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            position: relative;
+        }
+
+        /* Tombol L & R */
+        .shoulder-container {
+            display: flex;
+            justify-content: space-between;
+            padding: 0 10px;
+            margin-bottom: 5px;
+        }
+        .shoulder-btn {
+            width: 80px;
+            height: 25px;
+            background: #a1a1aa;
+            border-radius: 10px 10px 0 0;
+            border: none;
+            box-shadow: inset 0 3px 5px rgba(255,255,255,0.6);
+            font-weight: 800;
+            color: #111;
+            cursor: pointer;
+            touch-action: none;
+        }
+        .shoulder-btn.pressed { background: #71717a; transform: translateY(2px); }
+
+        /* Layar */
+        .gb-bezel {
+            background-color: var(--bezel-color);
+            border-radius: 10px 10px 30px 10px;
+            padding: 15px;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.9);
+            position: relative;
+        }
+        
+        .gb-screen-container {
+            background-color: #000;
+            aspect-ratio: 3/2;
+            width: 100%;
+            border-radius: 3px;
+            position: relative;
+            z-index: 10;
+        }
+        #game { width: 100%; height: 100%; }
+        
+        .brand-text {
+            text-align: center;
+            margin-top: 10px;
+            color: #52525b;
+            font-weight: 900;
+            font-size: 0.85rem;
+            letter-spacing: 2px;
+        }
+
+        /* Kontrol Bawah */
+        .gb-controls {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 20px;
+            padding: 10px;
+        }
+
+        .main-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 5px;
+        }
+
+        /* D-PAD */
+        .dpad {
+            display: grid;
+            grid-template-areas:
+                ". up ."
+                "left center right"
+                ". down .";
+            width: 130px;
+            height: 130px;
+        }
+        .dpad-btn {
+            background-color: var(--btn-dpad);
+            border: none;
+            cursor: pointer;
+            touch-action: none;
+            box-shadow: inset 1px 1px 3px rgba(255,255,255,0.1);
+        }
+        .dpad-btn.pressed { background-color: #000; }
+        .dpad-up { grid-area: up; border-radius: 8px 8px 0 0; }
+        .dpad-down { grid-area: down; border-radius: 0 0 8px 8px; }
+        .dpad-left { grid-area: left; border-radius: 8px 0 0 8px; }
+        .dpad-right { grid-area: right; border-radius: 0 8px 8px 0; }
+        .dpad-center { grid-area: center; background-color: var(--btn-dpad); }
+
+        /* A & B */
+        .action-btns {
+            display: flex;
+            gap: 15px;
+            transform: rotate(-20deg);
+        }
+        .btn-wrapper { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .btn-wrapper span { color: #111; font-weight: 900; font-size: 1rem; }
+        .action-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: var(--btn-action);
+            border: none;
+            box-shadow: 0 6px 0 var(--btn-action-shadow);
+            cursor: pointer;
+            touch-action: none;
+        }
+        .action-btn.pressed { transform: translateY(6px); box-shadow: 0 0px 0 var(--btn-action-shadow); }
+
+        /* Start & Select */
+        .system-btns {
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+            margin-top: 10px;
+        }
+        .sys-btn-wrapper { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .sys-btn-wrapper span { color: #111; font-size: 0.75rem; font-weight: 900; }
+        .sys-btn {
+            width: 60px;
+            height: 16px;
+            background-color: #3f3f46;
+            border-radius: 10px;
+            border: none;
+            box-shadow: 0 4px 0 #18181b;
+            transform: rotate(-20deg);
+            cursor: pointer;
+            touch-action: none;
+        }
+        .sys-btn.pressed { transform: rotate(-20deg) translateY(4px); box-shadow: 0 0 0 #18181b; }
+    </style>
+</head>
+<body>
+
+    <!-- Layar Setup -->
+    <div id="setup-ui">
+        <div class="bg-gray-900 bg-opacity-95 p-8 rounded-2xl shadow-2xl max-w-md w-full border border-indigo-500 text-center">
+            <h1 class="text-3xl font-black mb-4 text-indigo-400">GBA PRO ENGINE</h1>
+            <p class="mb-6 text-sm text-gray-300">Pembaruan: Tombol UI kini dikonfigurasi secara manual sesuai dengan permintaan Anda.</p>
+
+            <div class="text-left">
+                <input class="block w-full text-sm text-gray-300 border border-gray-600 rounded-lg cursor-pointer bg-gray-800 p-0 mb-6 file:mr-4 file:py-3 file:px-4 file:border-0 file:bg-indigo-600 file:text-white" id="rom-upload" type="file" accept=".gba,.zip">
+                <button id="start-btn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-4 px-4 rounded-xl shadow-lg disabled:opacity-50 text-lg" disabled>
+                    Jalankan Game
+                </button>
+            </div>
+            
+            <div class="mt-4 p-3 bg-indigo-900 bg-opacity-30 rounded border border-indigo-700 text-left text-xs text-indigo-200">
+                ✔️ Mapping: A=z, B=x, L=q, R=e, D-PAD=Panah, START=Enter, SELECT=v.
+            </div>
+        </div>
+    </div>
+
+    <!-- UI Konsol -->
+    <div id="console-wrapper">
+        <div class="gb-shell">
+            <div class="shoulder-container">
+                <button id="btn-l" class="shoulder-btn">L</button>
+                <button id="btn-r" class="shoulder-btn">R</button>
+            </div>
+
+            <div class="gb-bezel">
+                <div class="gb-screen-container">
+                    <div id="game"></div>
+                </div>
+                <div class="brand-text">NATIVE INPUT SYSTEM</div>
+            </div>
+
+            <div class="gb-controls">
+                <div class="main-controls">
+                    <div class="dpad">
+                        <button id="btn-up" class="dpad-btn dpad-up"></button>
+                        <button id="btn-left" class="dpad-btn dpad-left"></button>
+                        <div class="dpad-center"></div>
+                        <button id="btn-right" class="dpad-btn dpad-right"></button>
+                        <button id="btn-down" class="dpad-btn dpad-down"></button>
+                    </div>
+
+                    <div class="action-btns">
+                        <div class="btn-wrapper">
+                            <button id="btn-b" class="action-btn"></button>
+                            <span>B</span>
+                        </div>
+                        <div class="btn-wrapper">
+                            <button id="btn-a" class="action-btn"></button>
+                            <span>A</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="system-btns">
+                    <div class="sys-btn-wrapper">
+                        <button id="btn-select" class="sys-btn"></button>
+                        <span>SELECT</span>
+                    </div>
+                    <div class="sys-btn-wrapper">
+                        <button id="btn-start" class="sys-btn"></button>
+                        <span>START</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const romInput = document.getElementById('rom-upload');
+        const startBtn = document.getElementById('start-btn');
+        const setupUI = document.getElementById('setup-ui');
+        const consoleWrapper = document.getElementById('console-wrapper');
+        let selectedFile = null;
+
+        romInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                selectedFile = e.target.files[0];
+                startBtn.disabled = false;
+            } else {
+                selectedFile = null;
+                startBtn.disabled = true;
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (!selectedFile) return;
+
+            setupUI.style.display = 'none';
+            consoleWrapper.style.display = 'flex';
+
+            const romUrl = URL.createObjectURL(selectedFile);
+
+            window.EJS_player = '#game';
+            window.EJS_core = 'gba'; 
+            window.EJS_gameName = selectedFile.name.replace(/\.[^/.]+$/, "");
+            window.EJS_pathtodata = 'https://cdn.jsdelivr.net/gh/emulatorjs/emulatorjs@main/data/';
+            window.EJS_gameUrl = romUrl;
+            
+            window.EJS_onGameStart = function() {
+                const iframe = document.querySelector('#game iframe');
+                if (iframe && iframe.contentDocument) {
+                    // Sembunyikan kontrol bawaan dengan CSS
+                    const style = iframe.contentDocument.createElement('style');
+                    style.innerHTML = `#touch-controls, #mobile-controls, .virtual-gamepad { display: none !important; opacity: 0 !important; pointer-events: none !important; }`;
+                    iframe.contentDocument.head.appendChild(style);
+                    
+                    // Kunci Fokus ke Iframe agar tidak hilang saat disentuh
+                    iframe.focus();
+                }
+            };
+
+            const script = document.createElement('script');
+            script.src = window.EJS_pathtodata + 'loader.js';
+            document.body.appendChild(script);
+        });
+
+        // --- THE ULTIMATE KEYBOARD INJECTOR ---
+        function dispatchEngineKey(keyName, keyCode, isKeyDown) {
+            const iframe = document.querySelector('#game iframe');
+            if (!iframe || !iframe.contentWindow) return;
+
+            const iframeWin = iframe.contentWindow;
+            const iframeDoc = iframe.contentDocument;
+            const canvas = iframeDoc ? iframeDoc.querySelector('canvas') : null;
+
+            // 1. KUNCI FOKUS: Paksa fokus kembali ke game setiap kali tombol ditekan
+            iframe.focus();
+            if (canvas) canvas.focus();
+
+            const eventType = isKeyDown ? 'keydown' : 'keyup';
+            
+            // 2. Buat Event persis seperti ketikan fisik Keyboard
+            const event = new KeyboardEvent(eventType, {
+                key: keyName,
+                code: keyName,
+                keyCode: keyCode,
+                which: keyCode,
+                charCode: 0,
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+                view: iframeWin
+            });
+
+            // 3. Modifikasi Getter (Sangat penting karena EmulatorJS/Emscripten mengecek properti ini)
+            Object.defineProperties(event, {
+                keyCode: { get: () => keyCode },
+                which: { get: () => keyCode }
+            });
+
+            // 4. Tembakkan ke semua lapisan Engine
+            if (canvas) canvas.dispatchEvent(event);
+            if (iframeDoc) iframeDoc.dispatchEvent(event);
+            iframeWin.dispatchEvent(event);
+        }
+
+        // Peta KeyCode sesuai permintaan pengguna
+        const keyMap = {
+            'btn-up': { name: 'ArrowUp', code: 38 },
+            'btn-down': { name: 'ArrowDown', code: 40 },
+            'btn-left': { name: 'ArrowLeft', code: 37 },
+            'btn-right': { name: 'ArrowRight', code: 39 },
+            'btn-a': { name: 'z', code: 90 },       // A = z
+            'btn-b': { name: 'x', code: 88 },       // B = x
+            'btn-start': { name: 'Enter', code: 13 },
+            'btn-select': { name: 'v', code: 86 },  // Select = v
+            'btn-l': { name: 'q', code: 81 },       // L = q
+            'btn-r': { name: 'e', code: 69 }        // R = e
+        };
+
+        // Pasang Event ke Tombol
+        Object.keys(keyMap).forEach(btnId => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+
+            const handlePress = (e) => {
+                // SANGAT PENTING: Mencegah layar pindah fokus / scroll / zoom
+                if(e.cancelable) e.preventDefault(); 
+                
+                btn.classList.add('pressed');
+                dispatchEngineKey(keyMap[btnId].name, keyMap[btnId].code, true);
+                if (navigator.vibrate) navigator.vibrate(15);
+            };
+
+            const handleRelease = (e) => {
+                if(e.cancelable) e.preventDefault();
+                btn.classList.remove('pressed');
+                dispatchEngineKey(keyMap[btnId].name, keyMap[btnId].code, false);
+            };
+
+            // Event Touchscreen (Prioritas Utama untuk HP)
+            btn.addEventListener('touchstart', handlePress, { passive: false });
+            btn.addEventListener('touchend', handleRelease, { passive: false });
+            btn.addEventListener('touchcancel', handleRelease, { passive: false });
+
+            // Event Mouse (Untuk Test di PC)
+            btn.addEventListener('mousedown', handlePress);
+            btn.addEventListener('mouseup', handleRelease);
+            btn.addEventListener('mouseleave', handleRelease);
+        });
+
+        // Cegah menu klik kanan atau block teks jika layar ditekan lama
+        document.addEventListener('contextmenu', event => event.preventDefault());
+    </script>
+</body>
+</html>
